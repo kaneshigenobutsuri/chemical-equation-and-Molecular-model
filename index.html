@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>分子式シミュレーター - 数字の意味を理解しよう</title>
+    <style>
+        /* 基本リセットとフォント設定 */
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            overflow: hidden; /* 全体のスクロールを抑制 */
+        }
+
+        /* アプリ全体のレイアウト (縦分割) */
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100vh;
+        }
+
+        /* キャンバスエリア (上2/3) */
+        .canvas-wrapper {
+            flex: 2; 
+            position: relative;
+            background-color: #eef2f5;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+            touch-action: none; 
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+        
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        /* ゴミ箱 UI */
+        .trash-bin {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            background-color: rgba(255, 255, 255, 0.8);
+            border: 2px dashed #dc3545;
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #dc3545;
+            transition: all 0.2s ease;
+            z-index: 10;
+            pointer-events: none;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .trash-bin.hover {
+            background-color: #dc3545;
+            color: white;
+            border-style: solid;
+            transform: scale(1.15);
+            box-shadow: 0 6px 12px rgba(220, 53, 69, 0.4);
+        }
+
+        .trash-bin svg {
+            width: 32px;
+            height: 32px;
+        }
+
+        /* ヘッダー情報エリア */
+        .header {
+            padding: 10px 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background-color: #ffffff;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            min-height: 32px; /* ボタンの増減で高さが変わらないように少し余裕を持たせる */
+        }
+
+        /* モード切替タブ */
+        .mode-tabs {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap; /* 文字が長くなった時に折り返せるように追加 */
+        }
+
+        .mode-tabs button {
+            flex: 0 0 auto;
+            padding: 6px 10px; /* スマホでも入りきるように調整 */
+            font-size: 0.8em; 
+            background-color: #e9ecef;
+            color: #495057;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        .mode-tabs button.active {
+            background-color: #0066cc;
+            color: white;
+        }
+
+        /* アクションボタン群 */
+        .header-actions {
+            display: flex;
+            gap: 6px;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 6px 12px; 
+            border: none;
+            border-radius: 4px;
+            font-size: 0.85em; 
+            font-weight: bold;
+            cursor: pointer;
+            color: white;
+            text-align: center;
+        }
+        .btn-clear { background-color: #ffb703; color: #333; }
+        .btn-check { background-color: #28a745; }
+        .btn-next { background-color: #17a2b8; display: none; }
+        .btn-pass { background-color: #6c757d; display: none; }
+        .btn-restart { background-color: #6f42c1; display: none; }
+        
+        /* 名前表示トグルボタン */
+        .btn-toggle {
+            background-color: #e9ecef;
+            color: #495057;
+            border: 2px solid #dee2e6;
+        }
+        .btn-toggle.active {
+            background-color: #17a2b8;
+            color: white;
+            border-color: #17a2b8;
+        }
+
+        #toggle-name-btn {
+            width: 100px; /* 文字変更でボタン幅が変わるのを防ぐ */
+        }
+
+        /* ステータスと式表示エリア */
+        .status-area {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 6px;
+            padding: 8px 15px;
+            min-height: 44px;
+            margin: 10px;
+        }
+
+        .quiz-info {
+            flex: 1;
+            font-size: 1.1em;
+            overflow: hidden; /* 親要素のはみ出しを防ぐ */
+        }
+
+        .quiz-title { font-size: 0.8em; color: #6c757d; font-weight: bold; }
+        .quiz-question { 
+            font-size: 1.3em; 
+            font-family: 'Times New Roman', serif; 
+            font-weight: bold; 
+            margin-top: 2px; 
+            line-height: 1.3;
+            /* 常に一目で全文が見えるように折り返しを許可する */
+            word-break: auto-phrase;
+        }
+        .feedback-msg { font-weight: bold; font-size: 0.9em; margin-top: 2px; color: #d32f2f; }
+
+        .formula-display {
+            flex: 1;
+            text-align: right;
+            font-size: 1.8em;
+            word-break: break-all;
+        }
+
+        /* ツールボックス・お道具箱 (下1/3) */
+        .toolbox {
+            flex: 0 0 auto; 
+            background: #ffffff;
+            border-top: 2px solid #dee2e6;
+            padding: 8px 12px 10px 12px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            z-index: 5;
+            overflow-y: hidden;
+        }
+
+        .toolbox-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .toolbox-actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .toolbox-instruction {
+            text-align: left;
+            font-size: 0.8em;
+            color: #666;
+            margin-bottom: 0;
+            background: #e9ecef;
+            padding: 6px 10px;
+            border-radius: 6px;
+            flex: 1;
+        }
+
+        /* 右パネル内で折り返して一覧表示 */
+        .atom-grid {
+            display: flex;
+            flex-wrap: nowrap;
+            gap: 12px;
+            justify-content: flex-start;
+            align-items: flex-start;
+            overflow-x: auto;
+            padding-bottom: 6px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        /* スクロールバーの装飾 */
+        .atom-grid::-webkit-scrollbar {
+            height: 6px;
+        }
+        .atom-grid::-webkit-scrollbar-thumb {
+            background: #adb5bd;
+            border-radius: 4px;
+        }
+        .atom-grid::-webkit-scrollbar-track {
+            background: #f1f3f5;
+            border-radius: 4px;
+        }
+
+        /* お道具箱のアイテム（アイコン＋名前）を包むコンテナ */
+        .atom-item {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 48px; /* 要素の幅を揃える */
+            flex-shrink: 0;
+            padding-top: 14px; /* 名前表示用のスペースを上に確保 */
+        }
+
+        /* プリセット用の広いコンテナ */
+        .preset-item {
+            width: 70px;
+        }
+
+        /* お道具箱の原子アイコン (ドラッグ用) */
+        .atom-source {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 50%;
+            font-family: 'Times New Roman', serif;
+            font-weight: bold;
+            cursor: pointer; 
+            user-select: none;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.15);
+            transition: transform 0.1s;
+        }
+        
+        .atom-source:active {
+            transform: scale(0.95);
+        }
+
+        /* 化学式の装飾 */
+        .coefficient { color: #0066cc; font-weight: bold; font-size: 1.6em; margin-right: 2px; }
+        .subscript { color: #cc0000; font-weight: bold; font-size: 0.6em; vertical-align: baseline; position: relative; bottom: -0.25em; }
+        .element-symbol { font-family: 'Times New Roman', serif; font-size: 1.2em; color: #212529; }
+
+        /* お道具箱の原子名 */
+        .atom-name {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.65em;
+            color: #6c757d;
+            font-weight: bold;
+            visibility: hidden; /* 絶対配置なので領域に影響を与えず見えなくする */
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        /* 名前表示ONの時 */
+        #atom-toolbox.show-names .atom-name {
+            visibility: visible;
+        }
+
+        /* モーダルUI */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+        }
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            width: 80%;
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+            position: relative;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .modal-close {
+            position: absolute;
+            top: 10px; right: 15px;
+            font-size: 1.5em;
+            cursor: pointer;
+            color: #6c757d;
+        }
+        .modal-close:hover {
+            color: #333;
+        }
+        .molecule-list-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .molecule-list-item {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+            border: 1px solid #dee2e6;
+        }
+
+        /* 縦向き時の警告オーバーレイ */
+        .portrait-warning {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); color: white;
+            justify-content: center; align-items: center; flex-direction: column;
+            z-index: 9999; font-size: 1.3em; font-weight: bold; text-align: center; padding: 20px; box-sizing: border-box;
+        }
+
+        @media (orientation: portrait) {
+            .portrait-warning { display: flex; }
+        }
+
+        @media (max-width: 768px) {
+            .formula-display { font-size: 1.5em; }
+            .header { padding: 5px 10px; gap: 5px; }
+            .status-area { flex-direction: column; align-items: flex-start; gap: 5px; margin: 5px; }
+            .formula-display { text-align: left; }
+            .mode-tabs button { font-size: 0.7em; padding: 4px 6px; } 
+            .toolbox-header { flex-direction: column; align-items: stretch; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="portrait-warning">
+        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-bottom: 20px;">
+            <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+            <path d="M12 18h.01"></path>
+            <path d="M15 22H9c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h6c1.1 0 2 .9 2 2v16c0 1.1-.9 2-2 2z"></path>
+            <path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H17m4 0h-4"></path>
+        </svg>
+        端末を横向きにしてご使用ください<br>
+        <span style="font-size: 0.7em; font-weight: normal; margin-top: 10px;">画面を広く使って分子を組み立てましょう</span>
+    </div>
+
+    <div class="app-container">
+        <!-- ヘッダーエリア -->
+        <div class="header">
+            <div class="header-top">
+                <div class="mode-tabs">
+                    <button id="tab-free" class="active" onclick="setMode('free')">フリー</button>
+                    <button id="tab-formula" onclick="setMode('formula')">化学式クイズ</button>
+                    <button id="tab-reaction" onclick="setMode('reaction')">反応式クイズ(易)</button>
+                    <button id="tab-reaction-hard" onclick="setMode('reaction-hard')">反応式クイズ(難)</button>
+                </div>
+                <div class="header-actions">
+                    <!-- クイズのアクションボタンも右側にまとめることでレイアウトズレを防ぐ -->
+                    <button id="quiz-action-btn" class="btn btn-check" onclick="checkReactionQuiz()" style="display: none;">判定する</button>
+                    <button id="quiz-pass-btn" class="btn btn-pass" onclick="passQuiz()" style="display: none;">パス</button>
+                    <button id="quiz-next-btn" class="btn btn-next" onclick="nextQuiz()" style="display: none;">次の問題</button>
+                    <button id="quiz-restart-btn" class="btn btn-restart" onclick="startQuiz(currentMode)" style="display: none;">もう一度遊ぶ</button>
+                    <button class="btn btn-clear" onclick="clearAtoms()">すべて消去</button>
+                </div>
+            </div>
+
+            <!-- ステータス (問題・フィードバック) と 化学式表示 -->
+            <div class="status-area">
+                <div class="quiz-info" id="quiz-info-area">
+                    <div id="quiz-title" class="quiz-title">操作方法</div>
+                    <div id="quiz-question" class="quiz-question" style="font-family: inherit; font-size: 1em;">
+                        記号（＋や→）を置いて自由に反応式を作ろう
+                    </div>
+                    <div id="quiz-feedback" class="feedback-msg"></div>
+                </div>
+                <div id="formula-display" class="formula-display">
+                    <span style="color:#aaa; font-size:0.45em;">背景をドラッグして<br>原子を囲んでください</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- キャンバスエリア (上2/3) -->
+        <div class="canvas-wrapper">
+            <canvas id="sim-canvas"></canvas>
+            
+            <!-- ゴミ箱 UI -->
+            <div id="trash-bin" class="trash-bin">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    <line x1="10" y1="11" x2="10" y2="17"></line>
+                    <line x1="14" y1="11" x2="14" y2="17"></line>
+                </svg>
+            </div>
+        </div>
+
+        <!-- お道具箱エリア (下1/3) -->
+        <div class="toolbox">
+            <div class="toolbox-header">
+                <div class="toolbox-instruction" id="toolbox-text">
+                    ↑ 原子をクリックかドラッグで置いて式を作ろう（教科書の組み合わせだけがくっつきます）
+                </div>
+                <div class="toolbox-actions">
+                    <button class="btn" style="background-color: #6c757d;" onclick="showMoleculeList()">作れる物質一覧</button>
+                    <button id="toggle-name-btn" class="btn btn-toggle" onclick="toggleAtomName()">名前表示: OFF</button>
+                </div>
+            </div>
+            <div class="atom-grid" id="atom-toolbox">
+                <!-- JavaScriptで原子アイコンを生成 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 作れる物質一覧モーダル -->
+    <div id="molecule-list-modal" class="modal-overlay" style="display:none;">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeMoleculeList()">&times;</span>
+            <h2 style="margin-top:0; text-align:center; color:#2c3e50; font-size:1.3em;">作れる物質一覧</h2>
+            <p style="text-align:center; font-size:0.85em; color:#666; margin-bottom:15px;">教科書に登場するこれらの物質を作ることができます。</p>
+            <div id="molecule-list-container" class="molecule-list-grid"></div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('sim-canvas');
+        const ctx = canvas.getContext('2d');
+        const formulaDisplay = document.getElementById('formula-display');
+        const quizTitle = document.getElementById('quiz-title');
+        const quizQuestion = document.getElementById('quiz-question');
+        const quizFeedback = document.getElementById('quiz-feedback');
+        const trashBin = document.getElementById('trash-bin');
+
+        // マスターデータ
+        const formulaQuizzes = [
+            { name: "水", target: "H2O" },
+            { name: "二酸化炭素", target: "CO2" },
+            { name: "アンモニア", target: "NH3" },
+            { name: "塩化ナトリウム", target: "NaCl" },
+            { name: "硫化鉄", target: "FeS" },
+            { name: "メタン", target: "CH4" },
+            { name: "酸化銀", target: "Ag2O" },
+            { name: "酸化マグネシウム", target: "MgO" },
+            { name: "塩化水素", target: "HCl" }
+        ];
+
+        // 易モード(手本あり)、難モード(問題文のみ)の両方に対応できるようにdescriptionを追加
+        const reactionQuizzes = [
+            { title: "水の生成", description: "水素と酸素が結びついて水ができる反応", equation: "2H₂ + O₂ → 2H₂O", required: ["H2", "H2", "O2", "H2O", "H2O"], symbols: [{text: '+', x: 0.3}, {text: '→', x: 0.6}] },
+            { title: "炭素の燃焼", description: "炭素が酸素と結びついて二酸化炭素ができる反応", equation: "C + O₂ → CO₂", required: ["C", "O2", "CO2"], symbols: [{text: '+', x: 0.3}, {text: '→', x: 0.6}] },
+            { title: "銅の酸化", description: "銅が酸素と結びついて酸化銅ができる反応", equation: "2Cu + O₂ → 2CuO", required: ["Cu", "Cu", "O2", "CuO", "CuO"], symbols: [{text: '+', x: 0.3}, {text: '→', x: 0.6}] },
+            { title: "マグネシウムの燃焼", description: "マグネシウムが酸素と結びついて酸化マグネシウムができる反応", equation: "2Mg + O₂ → 2MgO", required: ["Mg", "Mg", "O2", "MgO", "MgO"], symbols: [{text: '+', x: 0.3}, {text: '→', x: 0.6}] },
+            { title: "酸化銀の分解", description: "酸化銀が分解して銀と酸素ができる反応", equation: "2Ag₂O → 4Ag + O₂", required: ["Ag2O", "Ag2O", "Ag", "Ag", "Ag", "Ag", "O2"], symbols: [{text: '→', x: 0.3}, {text: '+', x: 0.6}] },
+            { title: "炭酸水素ナトリウムの分解", description: "炭酸水素ナトリウムが分解して炭酸ナトリウムと水と二酸化炭素ができる反応", equation: "2NaHCO₃ → Na₂CO₃ + H₂O + CO₂", required: ["NaHCO3", "NaHCO3", "Na2CO3", "H2O", "CO2"], symbols: [{text: '→', x: 0.3}, {text: '+', x: 0.55}, {text: '+', x: 0.8}] }
+        ];
+
+        // 教科書レベルの許可される分子構成リスト (+ 炭酸系 + 硫化銅)
+        const allowedMolecules = [
+            {H:2}, {O:2}, {N:2}, {Cl:2},
+            {H:2, O:1}, {C:1, O:2}, {N:1, H:3},
+            {Na:1, Cl:1}, {Fe:1, S:1}, {Cu:1, O:1},
+            {Ag:2, O:1}, {Mg:1, O:1}, {H:1, Cl:1},
+            {C:1, H:4}, {Cu:1, Cl:2}, {C:1, O:1},
+            {S:1, O:2}, {Fe:1, O:1}, {Mg:1, Cl:2},
+            {H:2, O:2}, {H:2, S:1}, {Fe:1, Cl:2},
+            {Na:1, H:1, C:1, O:3}, {Na:2, C:1, O:3}, // NaHCO3, Na2CO3
+            {Cu:1, S:1} // 硫化銅
+        ];
+
+        // 状態管理
+        let currentMode = 'free'; 
+        let atoms = [];
+        let isDragging = false; 
+        let draggedAtom = null;
+        let offsetX = 0, offsetY = 0;
+        
+        let showAtomNames = false; 
+        
+        let selection = { 
+            active: false, 
+            show: false, 
+            startX: 0, startY: 0, endX: 0, endY: 0,
+            selectedAtoms: [],
+            isDraggingBox: false,
+            copyBtn: null
+        };
+        let dragClone = null;
+
+        let currentQuizList = [];
+        let currentQuizIndex = 0;
+        let quizStats = { total: 5, correct: 0, firstAttempt: true };
+
+        // 原子データ
+        const elementProps = {
+            'H':  { name: '水素', radius: 15, color: '#f8f9fa', border: '#adb5bd', textColor: '#333', valency: 1, isMetal: false },
+            'O':  { name: '酸素', radius: 18, color: '#e63946', border: '#9b2226', textColor: '#fff', valency: 2, isMetal: false },
+            'C':  { name: '炭素', radius: 22, color: '#343a40', border: '#212529', textColor: '#fff', valency: 4, isMetal: false },
+            'N':  { name: '窒素', radius: 18, color: '#fd7e14', border: '#d35400', textColor: '#fff', valency: 3, isMetal: false },
+            'S':  { name: '硫黄', radius: 24, color: '#f1c40f', border: '#b7950b', textColor: '#333', valency: 2, isMetal: false },
+            'Cl': { name: '塩素', radius: 21, color: '#76d7c4', border: '#1abc9c', textColor: '#333', valency: 1, isMetal: false },
+            'Na': { name: 'ナトリウム', radius: 20, color: '#e8e8e0', border: '#9b9b95', colorLight: '#ffffff', colorDark: '#b8b8b0', textColor: '#333', valency: 1, isMetal: true },
+            'Mg': { name: 'マグネシウム', radius: 21, color: '#dbe1e6', border: '#7c858d', colorLight: '#f4f6f9', colorDark: '#9ca4b0', textColor: '#333', valency: 2, isMetal: true },
+            'Fe': { name: '鉄', radius: 22, color: '#7f8c8d', border: '#2c3e50', colorLight: '#bdc3c7', colorDark: '#34495e', textColor: '#fff', valency: 2, isMetal: true },
+            'Cu': { name: '銅', radius: 21, color: '#c8764b', border: '#7a3e1c', colorLight: '#f5b087', colorDark: '#a45c30', textColor: '#fff', valency: 2, isMetal: true },
+            'Ag': { name: '銀', radius: 24, color: '#e0e4e5', border: '#7f8c8d', colorLight: '#ffffff', colorDark: '#a3abb1', textColor: '#333', valency: 1, isMetal: true }
+        };
+
+        const symbolProps = {
+            '+': { isSymbol: true, text: '+', color: '#f8f9fa', border: '#ced4da', textColor: '#495057', radius: 16, valency: 0 },
+            '→': { isSymbol: true, text: '→', color: '#f8f9fa', border: '#ced4da', textColor: '#495057', radius: 16, valency: 0 }
+        };
+
+        // まとめて出現させるプリセットボタンの定義
+        const presetProps = {
+            'NaHCO3': { isPreset: true, html: 'NaHCO<sub style="font-size:0.7em; vertical-align: baseline; position: relative; bottom: -0.25em;">3</sub>', name: '炭酸水素ナトリウム', color: '#ffffff', border: '#adb5bd', textColor: '#212529', radius: 26 },
+            'Na2CO3': { isPreset: true, html: 'Na<sub style="font-size:0.7em; vertical-align: baseline; position: relative; bottom: -0.25em;">2</sub>CO<sub style="font-size:0.7em; vertical-align: baseline; position: relative; bottom: -0.25em;">3</sub>', name: '炭酸ナトリウム', color: '#ffffff', border: '#adb5bd', textColor: '#212529', radius: 26 }
+        };
+
+        // プリセット出現時の構成原子と相対位置の定義
+        const presetMolecules = {
+            'NaHCO3': () => {
+                const rC = elementProps['C'].radius, rO = elementProps['O'].radius, rNa = elementProps['Na'].radius, rH = elementProps['H'].radius;
+                const b = 4; 
+                const dCO = rC + rO + b;
+                const dONa = rO + rNa + b;
+                const dOH = rO + rH + b;
+                const a1 = -Math.PI / 2, a2 = Math.PI / 6, a3 = 5 * Math.PI / 6; // Y字型
+                return [
+                    { type: 'C', dx: 0, dy: 0 },
+                    { type: 'O', dx: dCO * Math.cos(a1), dy: dCO * Math.sin(a1) },
+                    { type: 'O', dx: dCO * Math.cos(a2), dy: dCO * Math.sin(a2) },
+                    { type: 'O', dx: dCO * Math.cos(a3), dy: dCO * Math.sin(a3) },
+                    { type: 'Na', dx: dCO * Math.cos(a2) + dONa * Math.cos(a2), dy: dCO * Math.sin(a2) + dONa * Math.sin(a2) },
+                    { type: 'H', dx: dCO * Math.cos(a3) + dOH * Math.cos(a3), dy: dCO * Math.sin(a3) + dOH * Math.sin(a3) }
+                ];
+            },
+            'Na2CO3': () => {
+                const rC = elementProps['C'].radius, rO = elementProps['O'].radius, rNa = elementProps['Na'].radius;
+                const b = 4;
+                const dCO = rC + rO + b;
+                const dONa = rO + rNa + b;
+                const a1 = -Math.PI / 2, a2 = Math.PI / 6, a3 = 5 * Math.PI / 6;
+                return [
+                    { type: 'C', dx: 0, dy: 0 },
+                    { type: 'O', dx: dCO * Math.cos(a1), dy: dCO * Math.sin(a1) },
+                    { type: 'O', dx: dCO * Math.cos(a2), dy: dCO * Math.sin(a2) },
+                    { type: 'O', dx: dCO * Math.cos(a3), dy: dCO * Math.sin(a3) },
+                    { type: 'Na', dx: dCO * Math.cos(a2) + dONa * Math.cos(a2), dy: dCO * Math.sin(a2) + dONa * Math.sin(a2) },
+                    { type: 'Na', dx: dCO * Math.cos(a3) + dONa * Math.cos(a3), dy: dCO * Math.sin(a3) + dONa * Math.sin(a3) }
+                ];
+            }
+        };
+
+        const formulaOrder = ['Na', 'Mg', 'Ag', 'Cu', 'Fe', 'C', 'N', 'H', 'S', 'Cl', 'O'];
+
+        const formulaNameMap = {
+            "H2": "水素", "O2": "酸素", "N2": "窒素", "Cl2": "塩素",
+            "H2O": "水", "CO2": "二酸化炭素", "NH3": "アンモニア", "NaCl": "塩化ナトリウム",
+            "FeS": "硫化鉄", "CH4": "メタン", "Ag2O": "酸化銀", "MgO": "酸化マグウシウム",
+            "HCl": "塩化水素", "CuO": "酸化銅", "CuCl2": "塩化銅", "SO2": "二酸化硫黄",
+            "H2S": "硫化水素", "MgCl2": "塩化マグネシウム", "C": "炭素", "Cu": "銅",
+            "Fe": "鉄", "Ag": "銀", "Mg": "マグネシウム", "S": "硫黄", "Na": "ナトリウム",
+            "FeCl2": "塩化鉄（Ⅱ）", "NaHCO3": "炭酸水素ナトリウム", "Na2CO3": "炭酸ナトリウム",
+            "CuS": "硫化銅"
+        };
+
+        // --- 初期化 ---
+        function initToolbox() {
+            const toolbox = document.getElementById('atom-toolbox');
+            toolbox.innerHTML = '';
+            
+            for (let type in elementProps) {
+                createToolboxIcon(type, elementProps[type], toolbox);
+            }
+            // プリセットボタンを追加
+            for (let type in presetProps) {
+                createToolboxIcon(type, presetProps[type], toolbox);
+            }
+            if (currentMode === 'free') {
+                for (let type in symbolProps) {
+                    createToolboxIcon(type, symbolProps[type], toolbox);
+                }
+            }
+        }
+
+        function createToolboxIcon(type, props, container) {
+            const wrapper = document.createElement('div');
+            wrapper.className = props.isPreset ? 'atom-item preset-item' : 'atom-item';
+
+            // 原子名（上に表示、絶対配置で領域に影響を与えない）
+            const nameEl = document.createElement('div');
+            nameEl.className = 'atom-name';
+            if (!props.isSymbol && props.name) {
+                nameEl.innerText = props.name;
+            }
+            wrapper.appendChild(nameEl);
+
+            const el = document.createElement('div');
+            el.className = 'atom-source';
+            el.dataset.type = type;
+            el.dataset.issymbol = props.isSymbol ? 'true' : 'false';
+            el.dataset.ispreset = props.isPreset ? 'true' : 'false';
+            
+            if (props.html) {
+                el.innerHTML = props.html;
+            } else {
+                el.innerText = props.text || type;
+            }
+            
+            const size = props.radius * 2;
+            el.style.width = size + 'px';
+            el.style.height = size + 'px';
+            
+            if (props.isMetal) {
+                el.style.background = `radial-gradient(circle at 30% 30%, ${props.colorLight}, ${props.colorDark})`;
+            } else {
+                el.style.backgroundColor = props.color;
+            }
+            
+            el.style.border = `2px solid ${props.border}`; 
+            el.style.color = props.textColor;
+            el.style.fontSize = props.isPreset ? (props.radius * 0.65) + 'px' : (props.radius * 1.1) + 'px';
+
+            el.addEventListener('mousedown', startCloneDrag);
+            el.addEventListener('touchstart', startCloneDrag, {passive: false});
+
+            wrapper.appendChild(el);
+
+            container.appendChild(wrapper);
+        }
+
+        function resizeCanvas() {
+            const wrapper = document.querySelector('.canvas-wrapper');
+            canvas.width = wrapper.clientWidth;
+            canvas.height = wrapper.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        
+        initToolbox();
+        resizeCanvas();
+        
+        function toggleAtomName() {
+            showAtomNames = !showAtomNames;
+            const btn = document.getElementById('toggle-name-btn');
+            const toolbox = document.getElementById('atom-toolbox');
+            if (showAtomNames) {
+                btn.innerText = '名前表示: ON';
+                btn.classList.add('active');
+                toolbox.classList.add('show-names');
+            } else {
+                btn.innerText = '名前表示: OFF';
+                btn.classList.remove('active');
+                toolbox.classList.remove('show-names');
+            }
+        }
+
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            clearAtoms();
+            initToolbox();
+
+            document.querySelectorAll('.mode-tabs button').forEach(b => b.classList.remove('active'));
+            document.getElementById(`tab-${mode}`).classList.add('active');
+
+            const actionBtn = document.getElementById('quiz-action-btn');
+            const nextBtn = document.getElementById('quiz-next-btn');
+            const restartBtn = document.getElementById('quiz-restart-btn');
+            const passBtn = document.getElementById('quiz-pass-btn');
+            
+            quizFeedback.innerText = '';
+            nextBtn.style.display = 'none';
+            restartBtn.style.display = 'none';
+            passBtn.style.display = 'none';
+
+            if (mode === 'free') {
+                quizTitle.innerText = "操作方法";
+                quizQuestion.innerHTML = "記号（＋や→）を置いて自由に反応式を作ろう";
+                quizQuestion.style.fontFamily = "inherit";
+                quizQuestion.style.fontSize = "1em";
+                actionBtn.style.display = 'none';
+                document.getElementById('toolbox-text').innerText = "↑ 原子や記号をクリックかドラッグで置いて式を作ろう";
+                updateReactionModeDisplay();
+            } else {
+                document.getElementById('toolbox-text').innerText = "↑ 原子をクリックかドラッグでキャンバスに置こう";
+                startQuiz(mode);
+            }
+        }
+
+        function startQuiz(mode) {
+            const list = mode === 'formula' ? formulaQuizzes : reactionQuizzes;
+            currentQuizList = shuffleArray(list).slice(0, 5);
+            quizStats.total = currentQuizList.length;
+            quizStats.correct = 0;
+            currentQuizIndex = 0;
+            
+            document.getElementById('quiz-restart-btn').style.display = 'none';
+            clearAtoms();
+            loadQuiz();
+        }
+
+        function loadQuiz() {
+            quizStats.firstAttempt = true;
+            quizFeedback.innerText = '';
+            document.getElementById('quiz-next-btn').style.display = 'none';
+            document.getElementById('quiz-action-btn').style.display = currentMode.includes('reaction') ? 'block' : 'none';
+            document.getElementById('quiz-pass-btn').style.display = 'block';
+
+            quizTitle.innerText = `第 ${currentQuizIndex + 1} 問 / 全 ${quizStats.total} 問`;
+            quizQuestion.style.fontFamily = "'Times New Roman', serif";
+
+            if (currentMode === 'formula') {
+                quizQuestion.style.fontSize = "1.3em";
+                quizQuestion.innerText = `「${currentQuizList[currentQuizIndex].name}」を作り、囲んでください`;
+            } else if (currentMode === 'reaction') {
+                quizQuestion.style.fontSize = "1.3em";
+                quizQuestion.innerHTML = `手本: ${currentQuizList[currentQuizIndex].equation}`;
+            } else if (currentMode === 'reaction-hard') {
+                quizQuestion.style.fontSize = "1.0em"; // 1行でスッキリ表示できるように少し小さく調整
+                quizQuestion.innerHTML = `問題: ${currentQuizList[currentQuizIndex].description}`;
+            }
+            formulaDisplay.innerHTML = `<span style="color:#aaa; font-size:0.45em;">キャンバスに原子を配置してください</span>`;
+        }
+
+        function passQuiz() {
+            currentQuizIndex++;
+            if (currentQuizIndex >= quizStats.total) {
+                showQuizResult();
+            } else {
+                clearAtoms();
+                loadQuiz();
+            }
+        }
+
+        function nextQuiz() {
+            currentQuizIndex++;
+            if (currentQuizIndex >= quizStats.total) {
+                showQuizResult();
+            } else {
+                clearAtoms();
+                loadQuiz();
+            }
+        }
+
+        function showQuizResult() {
+            quizTitle.innerText = "クイズ結果";
+            quizQuestion.innerHTML = `全 ${quizStats.total} 問 終了！`;
+            
+            const rate = Math.round((quizStats.correct / quizStats.total) * 100);
+            formulaDisplay.innerHTML = `<div style="font-size: 0.6em; line-height: 1.2;">正解数: <span style="color:#0066cc;">${quizStats.correct}</span> / ${quizStats.total}<br><span style="font-size: 1.5em; color: #28a745;">正解率 ${rate} %</span></div>`;
+            
+            quizFeedback.style.color = '#333';
+            quizFeedback.innerText = rate >= 80 ? "素晴らしい成績です！" : "がんばりました！";
+            
+            document.getElementById('quiz-action-btn').style.display = 'none';
+            document.getElementById('quiz-pass-btn').style.display = 'none';
+            document.getElementById('quiz-next-btn').style.display = 'none';
+            document.getElementById('quiz-restart-btn').style.display = 'block';
+            clearAtoms(true);
+        }
+
+        function clearAtoms(skipDisplayUpdate = false) {
+            atoms = [];
+            selection.show = false;
+            selection.selectedAtoms = [];
+            quizFeedback.innerText = '';
+            if (!skipDisplayUpdate) updateReactionModeDisplay();
+        }
+
+        function copySelectedAtoms() {
+            if (selection.selectedAtoms.length === 0) return;
+            
+            // オフセットを大きく変更し、元の分子と重なって結合が壊れるのを防ぐ
+            const offset = 90; 
+            const newAtoms = selection.selectedAtoms.map(a => {
+                const newAtom = { ...a, x: a.x + offset, y: a.y + offset };
+                atoms.push(newAtom);
+                return newAtom;
+            });
+            
+            selection.startX += offset;
+            selection.startY += offset;
+            selection.endX += offset;
+            selection.endY += offset;
+            selection.selectedAtoms = newAtoms; 
+            
+            autoFormatMolecules(); 
+            updateFormulaDisplayForSelection(newAtoms);
+            updateReactionModeDisplay();
+        }
+
+        function getDistance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+        function isAllowedSubset(counts) {
+            for (let target of allowedMolecules) {
+                let isSubset = true;
+                for (let el in counts) {
+                    if (!target[el] || counts[el] > target[el]) {
+                        isSubset = false;
+                        break;
+                    }
+                }
+                if (isSubset) return true;
+            }
+            return false;
+        }
+
+        function analyzeMolecules(targetAtoms) {
+            const n = targetAtoms.length;
+            const actualAtoms = targetAtoms.filter(a => !a.isSymbol);
+            const numAtoms = actualAtoms.length;
+
+            const edgeCandidates = [];
+            const snapThreshold = 20; 
+
+            for (let i = 0; i < numAtoms; i++) {
+                for (let j = i + 1; j < numAtoms; j++) {
+                    const a = actualAtoms[i];
+                    const b = actualAtoms[j];
+                    const dist = getDistance(a, b);
+                    const threshold = a.radius + b.radius + snapThreshold;
+
+                    if (dist < threshold) {
+                        edgeCandidates.push({ i, j, dist, a, b });
+                    }
+                }
+            }
+
+            edgeCandidates.sort((e1, e2) => e1.dist - e2.dist);
+
+            const parent = Array.from({length: numAtoms}, (_, i) => i);
+            const counts = Array.from({length: numAtoms}, (_, i) => {
+                let c = {}; c[actualAtoms[i].type] = 1; return c;
+            });
+            const valencyCount = Array(numAtoms).fill(0);
+            const hasSameTypeBond = Array(numAtoms).fill(false);
+            const finalEdges = [];
+            const moleculesIndices = Array.from({length: numAtoms}, (_, i) => [i]);
+
+            function root(i) {
+                if (parent[i] === i) return i;
+                return parent[i] = root(parent[i]);
+            }
+
+            for (let edge of edgeCandidates) {
+                const {i, j, a, b} = edge;
+                const rootI = root(i);
+                const rootJ = root(j);
+                
+                if (rootI !== rootJ) {
+                    const mergedCount = {...counts[rootI]};
+                    for (let k in counts[rootJ]) {
+                        mergedCount[k] = (mergedCount[k] || 0) + counts[rootJ][k];
+                    }
+                    
+                    const isSameTypeEdge = (a.type === b.type);
+                    const willHaveSameTypeBond = hasSameTypeBond[rootI] || hasSameTypeBond[rootJ] || isSameTypeEdge;
+                    const numElementTypes = Object.keys(mergedCount).length;
+
+                    if (numElementTypes > 1 && willHaveSameTypeBond) {
+                        continue;
+                    }
+                    
+                    if (isAllowedSubset(mergedCount)) {
+                        if (valencyCount[i] < a.valency && valencyCount[j] < b.valency) {
+                            parent[rootJ] = rootI;
+                            counts[rootI] = mergedCount;
+                            hasSameTypeBond[rootI] = willHaveSameTypeBond;
+                            
+                            moleculesIndices[rootI].push(...moleculesIndices[rootJ]);
+                            moleculesIndices[rootJ] = [];
+
+                            valencyCount[i]++;
+                            valencyCount[j]++;
+                            finalEdges.push([a, b]);
+                        }
+                    }
+                }
+            }
+
+            const moleculesInfo = [];
+            for (let i = 0; i < numAtoms; i++) {
+                if (parent[i] === i && moleculesIndices[i].length > 0) {
+                    const clusterAtoms = moleculesIndices[i].map(idx => actualAtoms[idx]);
+                    const clusterEdges = finalEdges.filter(e => clusterAtoms.includes(e[0]) && clusterAtoms.includes(e[1]));
+
+                    moleculesInfo.push({
+                        atoms: clusterAtoms,
+                        edges: clusterEdges
+                    });
+                }
+            }
+
+            return moleculesInfo;
+        }
+
+        function autoFormatMolecules() {
+            const actualAtoms = atoms.filter(a => !a.isSymbol);
+            const moleculesInfo = analyzeMolecules(actualAtoms);
+            
+            for (let cluster of moleculesInfo) {
+                if (cluster.atoms.length < 2) continue;
+                
+                const degree = new Map();
+                cluster.atoms.forEach(a => degree.set(a, 0));
+                cluster.edges.forEach(e => {
+                    degree.set(e[0], degree.get(e[0]) + 1);
+                    degree.set(e[1], degree.get(e[1]) + 1);
+                });
+                
+                let centerAtom = cluster.atoms[0];
+                let maxDeg = -1;
+                for (let [atom, deg] of degree.entries()) {
+                    const score = deg * 10 + atom.valency; 
+                    if (score > maxDeg) {
+                        maxDeg = score;
+                        centerAtom = atom;
+                    }
+                }
+                
+                const cx = centerAtom.x;
+                const cy = centerAtom.y;
+                const neighbors = [];
+                for (let e of cluster.edges) {
+                    if (e[0] === centerAtom) neighbors.push(e[1]);
+                    if (e[1] === centerAtom) neighbors.push(e[0]);
+                }
+                
+                const bondLength = 4; 
+                
+                const isWater = cluster.atoms.length === 3 && centerAtom.type === 'O' && neighbors.length === 2 && neighbors.every(n => n.type === 'H');
+                
+                if (isWater) {
+                    neighbors.sort((a, b) => a.x - b.x); 
+                    const angles = [3 * Math.PI / 4, Math.PI / 4]; 
+                    neighbors.forEach((n, i) => {
+                        const dist = centerAtom.radius + n.radius + bondLength;
+                        n.x = cx + Math.cos(angles[i]) * dist;
+                        n.y = cy + Math.sin(angles[i]) * dist;
+                    });
+                } else {
+                    let targetAngles = [];
+                    if (neighbors.length === 1) {
+                        const currentAngle = Math.atan2(neighbors[0].y - cy, neighbors[0].x - cx);
+                        targetAngles = [Math.abs(currentAngle) < Math.PI / 2 ? 0 : Math.PI];
+                    } 
+                    else if (neighbors.length === 2) {
+                        neighbors.sort((a, b) => a.x - b.x); 
+                        targetAngles = [Math.PI, 0]; 
+                    } 
+                    else if (neighbors.length === 3) {
+                        neighbors.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+                        targetAngles = [-Math.PI / 2, Math.PI / 6, 5 * Math.PI / 6].sort((a, b) => a - b); 
+                    } 
+                    else if (neighbors.length === 4) {
+                        neighbors.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+                        targetAngles = [-Math.PI / 2, 0, Math.PI / 2, Math.PI].sort((a, b) => a - b); 
+                    } 
+                    
+                    neighbors.forEach((n, i) => {
+                        const dist = centerAtom.radius + n.radius + bondLength;
+                        n.x = cx + Math.cos(targetAngles[i]) * dist;
+                        n.y = cy + Math.sin(targetAngles[i]) * dist;
+                        
+                        const subNeighbors = [];
+                        for (let e of cluster.edges) {
+                            if (e[0] === n && e[1] !== centerAtom) subNeighbors.push(e[1]);
+                            if (e[1] === n && e[0] !== centerAtom) subNeighbors.push(e[0]);
+                        }
+                        if (subNeighbors.length === 1) {
+                            const sub = subNeighbors[0];
+                            const subDist = n.radius + sub.radius + bondLength;
+                            sub.x = n.x + Math.cos(targetAngles[i]) * subDist;
+                            sub.y = n.y + Math.sin(targetAngles[i]) * subDist;
+                        }
+                    });
+                }
+            }
+        }
+
+        function getPlainFormulaString(counts) {
+            if (counts['Na'] === 1 && counts['H'] === 1 && counts['C'] === 1 && counts['O'] === 3 && Object.keys(counts).length === 4) {
+                return "NaHCO3";
+            }
+            let str = '';
+            for (let el of formulaOrder) {
+                if (counts[el]) {
+                    str += el;
+                    if (counts[el] > 1) str += counts[el];
+                }
+            }
+            return str;
+        }
+
+        function formatMoleculeHTML(counts) {
+            if (counts['Na'] === 1 && counts['H'] === 1 && counts['C'] === 1 && counts['O'] === 3 && Object.keys(counts).length === 4) {
+                return `<span class="element-symbol">Na</span><span class="element-symbol">H</span><span class="element-symbol">C</span><span class="element-symbol">O</span><sub class="subscript">3</sub>`;
+            }
+            let html = '';
+            for (let el of formulaOrder) {
+                if (counts[el]) {
+                    html += `<span class="element-symbol">${el}</span>`;
+                    if (counts[el] > 1) html += `<sub class="subscript">${counts[el]}</sub>`;
+                }
+            }
+            return html;
+        }
+
+        function generateFormulaHTML(targetAtoms, showName = false) {
+            if (targetAtoms.length === 0) return '';
+            const actualAtoms = targetAtoms.filter(a => !a.isSymbol);
+            if (actualAtoms.length === 0) return '';
+            
+            const moleculesInfo = analyzeMolecules(actualAtoms);
+            const htmlList = moleculesInfo.map(m => {
+                const counts = {};
+                m.atoms.forEach(a => { counts[a.type] = (counts[a.type] || 0) + 1; });
+                const plain = getPlainFormulaString(counts);
+                return { html: formatMoleculeHTML(counts), plain: plain };
+            });
+
+            const htmlCounts = {};
+            const plainMap = {};
+            htmlList.forEach(item => {
+                htmlCounts[item.html] = (htmlCounts[item.html] || 0) + 1;
+                plainMap[item.html] = item.plain;
+            });
+
+            let finalHTMLs = [];
+            const sortedKeys = Object.keys(htmlCounts).sort((a, b) => b.length - a.length || a.localeCompare(b));
+            for (let h of sortedKeys) {
+                let count = htmlCounts[h];
+                let formulaPart = '';
+                if (count > 1) formulaPart += `<span class="coefficient">${count}</span>`;
+                formulaPart += h;
+                
+                if (showName && formulaNameMap[plainMap[h]]) {
+                    finalHTMLs.push(`<div style="position:relative; display:inline-flex; justify-content:center; align-items:center; margin: 0 10px;">
+                                        ${formulaPart}
+                                        <div style="position:absolute; top:90%; font-size:0.4em; color:#6c757d; font-weight:normal; white-space:nowrap;">${formulaNameMap[plainMap[h]]}</div>
+                                     </div>`);
+                } else {
+                    finalHTMLs.push(formulaPart);
+                }
+            }
+            return finalHTMLs.join(' <span style="font-size:0.8em; margin: 0 15px; color: #888;">+</span> ');
+        }
+
+        function updateFormulaDisplayForSelection(targetAtoms) {
+            if (targetAtoms.length === 0) {
+                formulaDisplay.innerHTML = `<span style="color:#aaa; font-size:0.45em;">背景をドラッグして<br>原子を囲んでください</span>`;
+                return;
+            }
+            
+            // 反応式クイズの場合は部分的な式を判定・表示せず、削除操作の案内のみ行う
+            if (currentMode.includes('reaction')) {
+                formulaDisplay.innerHTML = `<span style="color:#aaa; font-size:0.45em;">選択中<br>ドラッグやBackspaceで削除できます</span>`;
+                return;
+            }
+            
+            const actualAtoms = targetAtoms.filter(a => !a.isSymbol);
+            const arrows = targetAtoms.filter(a => a.type === '→');
+            const showName = true; 
+            
+            if (arrows.length > 0) {
+                arrows.sort((a, b) => a.x - b.x);
+                const arrowX = arrows[0].x;
+                const leftAtoms = actualAtoms.filter(a => a.x < arrowX);
+                const rightAtoms = actualAtoms.filter(a => a.x >= arrowX);
+                
+                const leftHTML = generateFormulaHTML(leftAtoms, showName);
+                const rightHTML = generateFormulaHTML(rightAtoms, showName);
+                
+                if (!leftHTML && !rightHTML) {
+                     formulaDisplay.innerHTML = `<span style="font-size:0.6em; color:#aaa;">原子がありません</span>`;
+                } else {
+                     formulaDisplay.innerHTML = `${leftHTML || '?'} <span style="font-size:0.8em; margin: 0 15px;">→</span> ${rightHTML || '?'}`;
+                }
+            } else {
+                formulaDisplay.innerHTML = generateFormulaHTML(actualAtoms, showName);
+            }
+
+            if (currentMode === 'formula') {
+                const moleculesInfo = analyzeMolecules(actualAtoms);
+                if (moleculesInfo.length === 1) {
+                    const counts = {};
+                    moleculesInfo[0].atoms.forEach(a => counts[a.type] = (counts[a.type] || 0) + 1);
+                    const currentStr = getPlainFormulaString(counts);
+                    
+                    if (currentStr === currentQuizList[currentQuizIndex].target) {
+                        if (quizStats.firstAttempt) quizStats.correct++;
+                        quizStats.firstAttempt = false;
+                        
+                        quizFeedback.style.color = '#28a745';
+                        quizFeedback.innerText = '✨ 正解！素晴らしい！';
+                        document.getElementById('quiz-next-btn').style.display = 'block';
+                        document.getElementById('quiz-pass-btn').style.display = 'none';
+                    } else {
+                        quizStats.firstAttempt = false;
+                        quizFeedback.style.color = '#d32f2f';
+                        quizFeedback.innerText = '惜しい！もう一度考えてみよう。';
+                    }
+                } else {
+                    quizStats.firstAttempt = false;
+                    quizFeedback.style.color = '#d32f2f';
+                    quizFeedback.innerText = '惜しい！もう一度考えてみよう。';
+                }
+            }
+        }
+
+        function updateReactionModeDisplay() {
+            if (currentQuizIndex >= quizStats.total && currentMode !== 'free') return; 
+            if (selection.show && selection.selectedAtoms.length > 0) return; 
+
+            formulaDisplay.innerHTML = `<span style="color:#aaa; font-size:0.45em;">背景をドラッグして<br>原子を囲んでください</span>`;
+        }
+
+        function checkReactionQuiz() {
+            if (!currentMode.includes('reaction')) return;
+            
+            const actualAtoms = atoms.filter(a => !a.isSymbol);
+            if (actualAtoms.length === 0) {
+                quizFeedback.style.color = '#d32f2f';
+                quizFeedback.innerText = '原子を配置してください。';
+                return;
+            }
+
+            const moleculesInfo = analyzeMolecules(actualAtoms);
+
+            const currentMoleculesStr = moleculesInfo.map(m => {
+                const counts = {};
+                m.atoms.forEach(a => counts[a.type] = (counts[a.type] || 0) + 1);
+                return getPlainFormulaString(counts);
+            });
+
+            const required = [...currentQuizList[currentQuizIndex].required].sort();
+            const current = currentMoleculesStr.sort();
+
+            if (JSON.stringify(required) === JSON.stringify(current)) {
+                if (quizStats.firstAttempt) quizStats.correct++;
+                quizStats.firstAttempt = false;
+                
+                quizFeedback.style.color = '#28a745';
+                quizFeedback.innerText = '✨ 大正解！反応式が完成しました！';
+                
+                // 難モードで正解した場合に、正解の化学反応式を表示する
+                if (currentMode === 'reaction-hard') {
+                    quizQuestion.innerHTML += `<br><span style="color: #0066cc; font-size: 1.1em; display: inline-block; margin-top: 5px;">式: ${currentQuizList[currentQuizIndex].equation}</span>`;
+                }
+
+                document.getElementById('quiz-action-btn').style.display = 'none';
+                document.getElementById('quiz-pass-btn').style.display = 'none';
+                document.getElementById('quiz-next-btn').style.display = 'block';
+            } else {
+                quizStats.firstAttempt = false;
+                quizFeedback.style.color = '#d32f2f';
+                quizFeedback.innerText = '数が合っていないか、分子が間違っています。';
+            }
+        }
+
+        function getPointerPosGlobal(e) {
+            let clientX = e.clientX, clientY = e.clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX; clientY = e.touches[0].clientY;
+            } else if (e.changedTouches && e.changedTouches.length > 0) {
+                clientX = e.changedTouches[0].clientX; clientY = e.changedTouches[0].clientY;
+            }
+            return { x: clientX, y: clientY };
+        }
+
+        function isOverTrash(posGlobal) {
+            const rect = trashBin.getBoundingClientRect();
+            return (posGlobal.x >= rect.left && posGlobal.x <= rect.right &&
+                    posGlobal.y >= rect.top && posGlobal.y <= rect.bottom);
+        }
+
+        function startCloneDrag(e) {
+            e.preventDefault();
+            const type = this.dataset.type;
+            const isSymbol = this.dataset.issymbol === 'true';
+            const isPreset = this.dataset.ispreset === 'true';
+            
+            const pos = getPointerPosGlobal(e);
+            
+            let props;
+            if (isSymbol) props = symbolProps[type];
+            else if (isPreset) props = presetProps[type];
+            else props = elementProps[type];
+            
+            const clone = document.createElement('div');
+            clone.style.position = 'fixed';
+            clone.style.width = (props.radius * 2) + 'px';
+            clone.style.height = (props.radius * 2) + 'px';
+            
+            if (props.isMetal) {
+                clone.style.background = `radial-gradient(circle at 30% 30%, ${props.colorLight}, ${props.colorDark})`;
+            } else {
+                clone.style.backgroundColor = props.color;
+            }
+
+            clone.style.border = `2px solid ${props.border}`;
+            clone.style.borderRadius = '50%';
+            clone.style.color = props.textColor;
+            clone.style.display = 'flex';
+            clone.style.justifyContent = 'center';
+            clone.style.alignItems = 'center';
+            clone.style.fontWeight = 'bold';
+            clone.style.fontSize = isPreset ? (props.radius * 0.65) + 'px' : (props.radius * 1.1) + 'px';
+            clone.style.fontFamily = "'Times New Roman', serif";
+            
+            if (props.html) {
+                clone.innerHTML = props.html;
+            } else {
+                clone.innerText = props.text || type;
+            }
+            
+            clone.style.pointerEvents = 'none';
+            clone.style.zIndex = 1000;
+            clone.style.boxShadow = '2px 2px 6px rgba(0,0,0,0.3)';
+            
+            clone.style.left = (pos.x - props.radius) + 'px';
+            clone.style.top = (pos.y - props.radius) + 'px';
+            
+            document.body.appendChild(clone);
+            dragClone = { element: clone, type: type, props: props, radius: props.radius, startX: pos.x, startY: pos.y };
+        }
+
+        function handlePointerDownCanvas(e) {
+            const posGlobal = getPointerPosGlobal(e);
+            const rect = canvas.getBoundingClientRect();
+            const pos = { x: posGlobal.x - rect.left, y: posGlobal.y - rect.top };
+            
+            if (selection.show) {
+                if (selection.copyBtn) {
+                    const cx = selection.copyBtn.x;
+                    const cy = selection.copyBtn.y;
+                    const r = selection.copyBtn.r;
+                    if (Math.hypot(pos.x - cx, pos.y - cy) <= r + 15) {
+                        copySelectedAtoms();
+                        if(e.type === 'touchstart') e.preventDefault();
+                        return;
+                    }
+                }
+                
+                const minX = Math.min(selection.startX, selection.endX);
+                const maxX = Math.max(selection.startX, selection.endX);
+                const minY = Math.min(selection.startY, selection.endY);
+                const maxY = Math.max(selection.startY, selection.endY);
+                
+                if (pos.x >= minX && pos.x <= maxX && pos.y >= minY && pos.y <= maxY) {
+                    selection.isDraggingBox = true;
+                    selection.dragStartX = pos.x;
+                    selection.dragStartY = pos.y;
+                    
+                    selection.selectedAtoms.forEach(a => {
+                        a.startX = a.x;
+                        a.startY = a.y;
+                    });
+                    selection.boxStartX = selection.startX;
+                    selection.boxStartY = selection.startY;
+                    selection.boxEndX = selection.endX;
+                    selection.boxEndY = selection.endY;
+                    
+                    if(e.type === 'touchstart') e.preventDefault();
+                    return;
+                }
+            }
+
+            selection.active = false;
+            selection.show = false;
+            selection.selectedAtoms = [];
+            updateReactionModeDisplay();
+            
+            let hitAtom = false;
+            for (let i = atoms.length - 1; i >= 0; i--) {
+                const atom = atoms[i];
+                if (getDistance(pos, atom) <= atom.radius + 15) { 
+                    isDragging = true;
+                    draggedAtom = atom;
+                    offsetX = pos.x - atom.x;
+                    offsetY = pos.y - atom.y;
+                    
+                    atoms.splice(i, 1);
+                    atoms.push(draggedAtom);
+                    hitAtom = true;
+                    break;
+                }
+            }
+
+            if (!hitAtom && !currentMode.includes('reaction')) {
+                selection.active = true;
+                selection.startX = pos.x; selection.startY = pos.y;
+                selection.endX = pos.x; selection.endY = pos.y;
+            }
+
+            // 反応式モードでも選択削除可能にするための対応
+            if (!hitAtom && currentMode.includes('reaction')) {
+                selection.active = true;
+                selection.startX = pos.x; selection.startY = pos.y;
+                selection.endX = pos.x; selection.endY = pos.y;
+            }
+
+            if(e.type === 'touchstart') e.preventDefault();
+        }
+
+        function handlePointerMoveGlobal(e) {
+            const posGlobal = getPointerPosGlobal(e);
+            
+            if (isDragging || selection.isDraggingBox) {
+                if (isOverTrash(posGlobal)) {
+                    trashBin.classList.add('hover');
+                } else {
+                    trashBin.classList.remove('hover');
+                }
+            }
+
+            if (dragClone) {
+                e.preventDefault();
+                dragClone.element.style.left = (posGlobal.x - dragClone.radius) + 'px';
+                dragClone.element.style.top = (posGlobal.y - dragClone.radius) + 'px';
+            } else if (selection.isDraggingBox) {
+                e.preventDefault();
+                const rect = canvas.getBoundingClientRect();
+                const pos = { x: posGlobal.x - rect.left, y: posGlobal.y - rect.top };
+                
+                const dx = pos.x - selection.dragStartX;
+                const dy = pos.y - selection.dragStartY;
+                
+                selection.selectedAtoms.forEach(a => {
+                    a.x = a.startX + dx;
+                    a.y = a.startY + dy;
+                });
+                
+                selection.startX = selection.boxStartX + dx;
+                selection.startY = selection.boxStartY + dy;
+                selection.endX = selection.boxEndX + dx;
+                selection.endY = selection.boxEndY + dy;
+                
+            } else if (isDragging && draggedAtom) {
+                e.preventDefault();
+                const rect = canvas.getBoundingClientRect();
+                draggedAtom.x = posGlobal.x - rect.left - offsetX;
+                draggedAtom.y = posGlobal.y - rect.top - offsetY;
+                updateReactionModeDisplay();
+            } else if (selection.active) {
+                e.preventDefault();
+                const rect = canvas.getBoundingClientRect();
+                selection.endX = posGlobal.x - rect.left;
+                selection.endY = posGlobal.y - rect.top;
+            }
+        }
+
+        function handlePointerUpGlobal(e) {
+            const posGlobal = getPointerPosGlobal(e);
+            const canvasRect = canvas.getBoundingClientRect();
+            
+            const dropOnTrash = isOverTrash(posGlobal);
+            trashBin.classList.remove('hover');
+
+            if (dragClone) {
+                const dist = Math.hypot(posGlobal.x - dragClone.startX, posGlobal.y - dragClone.startY);
+                
+                if (dist < 5) {
+                    let cx = canvas.width / 2;
+                    let cy = canvas.height / 2;
+                    let placed = false;
+                    let attempt = 0;
+                    const collisionRadius = dragClone.props.isPreset ? 60 : dragClone.props.radius;
+
+                    while (!placed && attempt < 100) {
+                        let collision = false;
+                        for (let a of atoms) {
+                            if (Math.hypot(a.x - cx, a.y - cy) < a.radius + collisionRadius + 25) {
+                                collision = true;
+                                break;
+                            }
+                        }
+                        if (!collision) {
+                            placed = true;
+                        } else {
+                            const angle = attempt * 1.5;
+                            const distance = 40 + attempt * 2;
+                            cx = canvas.width / 2 + Math.cos(angle) * distance;
+                            cy = canvas.height / 2 + Math.sin(angle) * distance;
+                            attempt++;
+                        }
+                    }
+                    
+                    if (dragClone.props.isPreset) {
+                        const newAtoms = presetMolecules[dragClone.type]();
+                        newAtoms.forEach(na => {
+                            atoms.push({
+                                x: cx + na.dx,
+                                y: cy + na.dy,
+                                type: na.type,
+                                ...elementProps[na.type]
+                            });
+                        });
+                    } else {
+                        atoms.push({
+                            x: cx,
+                            y: cy,
+                            type: dragClone.type,
+                            ...dragClone.props
+                        });
+                    }
+                    
+                    autoFormatMolecules(); 
+                    updateReactionModeDisplay();
+                } else {
+                    if (!dropOnTrash && posGlobal.x >= canvasRect.left && posGlobal.x <= canvasRect.right &&
+                        posGlobal.y >= canvasRect.top && posGlobal.y <= canvasRect.bottom) {
+                        
+                        if (dragClone.props.isPreset) {
+                            const newAtoms = presetMolecules[dragClone.type]();
+                            newAtoms.forEach(na => {
+                                atoms.push({
+                                    x: posGlobal.x - canvasRect.left + na.dx,
+                                    y: posGlobal.y - canvasRect.top + na.dy,
+                                    type: na.type,
+                                    ...elementProps[na.type]
+                                });
+                            });
+                        } else {
+                            atoms.push({
+                                x: posGlobal.x - canvasRect.left,
+                                y: posGlobal.y - canvasRect.top,
+                                type: dragClone.type,
+                                ...dragClone.props
+                            });
+                        }
+                        
+                        autoFormatMolecules(); 
+                        updateReactionModeDisplay();
+                    }
+                }
+                dragClone.element.remove();
+                dragClone = null;
+            }
+            
+            if (selection.isDraggingBox) {
+                selection.isDraggingBox = false;
+                const outOfCanvas = posGlobal.x < canvasRect.left || posGlobal.x > canvasRect.right ||
+                                    posGlobal.y < canvasRect.top || posGlobal.y > canvasRect.bottom;
+                
+                if (outOfCanvas || dropOnTrash) {
+                    selection.selectedAtoms.forEach(sa => {
+                        const idx = atoms.indexOf(sa);
+                        if (idx > -1) atoms.splice(idx, 1);
+                    });
+                    selection.show = false;
+                    selection.selectedAtoms = [];
+                    updateReactionModeDisplay();
+                } else {
+                    autoFormatMolecules(); 
+                    updateFormulaDisplayForSelection(selection.selectedAtoms);
+                }
+            } else if (isDragging) {
+                const outOfCanvas = posGlobal.x < canvasRect.left || posGlobal.x > canvasRect.right ||
+                                    posGlobal.y < canvasRect.top || posGlobal.y > canvasRect.bottom;
+                
+                if (outOfCanvas || dropOnTrash) {
+                    const idx = atoms.indexOf(draggedAtom);
+                    if (idx > -1) atoms.splice(idx, 1);
+                }
+                isDragging = false;
+                draggedAtom = null;
+                
+                autoFormatMolecules(); 
+                updateReactionModeDisplay();
+            } 
+            
+            if (selection.active) {
+                selection.active = false;
+                if (Math.hypot(selection.endX - selection.startX, selection.endY - selection.startY) > 10) {
+                    selection.show = true;
+                    const minX = Math.min(selection.startX, selection.endX);
+                    const maxX = Math.max(selection.startX, selection.endX);
+                    const minY = Math.min(selection.startY, selection.endY);
+                    const maxY = Math.max(selection.startY, selection.endY);
+                    
+                    const targetAtoms = atoms.filter(a => a.x >= minX && a.x <= maxX && a.y >= minY && a.y <= maxY);
+                    selection.selectedAtoms = targetAtoms;
+                    updateFormulaDisplayForSelection(targetAtoms);
+                } else {
+                    selection.show = false;
+                    selection.selectedAtoms = [];
+                    updateReactionModeDisplay();
+                }
+            }
+        }
+
+        canvas.addEventListener('mousedown', handlePointerDownCanvas);
+        canvas.addEventListener('touchstart', handlePointerDownCanvas, {passive: false});
+        window.addEventListener('mousemove', handlePointerMoveGlobal, {passive: false});
+        window.addEventListener('touchmove', handlePointerMoveGlobal, {passive: false});
+        window.addEventListener('mouseup', handlePointerUpGlobal);
+        window.addEventListener('touchend', handlePointerUpGlobal);
+
+        // --- 描画ループ ---
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            if (currentMode.includes('reaction') && currentQuizList[currentQuizIndex] && currentQuizList[currentQuizIndex].symbols) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.08)'; 
+                ctx.font = 'bold 80px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                currentQuizList[currentQuizIndex].symbols.forEach(sym => {
+                    ctx.fillText(sym.text, canvas.width * sym.x, canvas.height / 2);
+                });
+            }
+
+            const globalInfo = analyzeMolecules(atoms.filter(a => !a.isSymbol));
+
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#b0bec5';
+            
+            globalInfo.forEach(cluster => {
+                cluster.edges.forEach(edge => {
+                    ctx.beginPath();
+                    ctx.moveTo(edge[0].x, edge[0].y);
+                    ctx.lineTo(edge[1].x, edge[1].y);
+                    ctx.stroke();
+                });
+            });
+            
+            for (let atom of atoms) {
+                if (atom.isSymbol) {
+                    ctx.fillStyle = atom.textColor;
+                    ctx.font = `bold ${atom.radius * 1.5}px 'Times New Roman', serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(atom.text, atom.x, atom.y);
+                    
+                    if (atom === draggedAtom) {
+                        ctx.beginPath();
+                        ctx.arc(atom.x, atom.y, atom.radius, 0, Math.PI * 2);
+                        ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    }
+                } else {
+                    ctx.shadowColor = 'rgba(0,0,0,0.3)';
+                    ctx.shadowBlur = (atom === draggedAtom || (selection.isDraggingBox && selection.selectedAtoms.includes(atom))) ? 8 : 3;
+                    ctx.shadowOffsetX = (atom === draggedAtom || (selection.isDraggingBox && selection.selectedAtoms.includes(atom))) ? 3 : 1;
+                    ctx.shadowOffsetY = (atom === draggedAtom || (selection.isDraggingBox && selection.selectedAtoms.includes(atom))) ? 3 : 1;
+                    
+                    ctx.beginPath();
+                    ctx.arc(atom.x, atom.y, atom.radius, 0, Math.PI * 2);
+                    
+                    if (atom.isMetal) {
+                        const grad = ctx.createRadialGradient(
+                            atom.x - atom.radius * 0.3, atom.y - atom.radius * 0.3, atom.radius * 0.1,
+                            atom.x, atom.y, atom.radius
+                        );
+                        grad.addColorStop(0, atom.colorLight);
+                        grad.addColorStop(1, atom.colorDark);
+                        ctx.fillStyle = grad;
+                    } else {
+                        ctx.fillStyle = atom.color;
+                    }
+                    
+                    ctx.fill();
+                    
+                    ctx.shadowColor = 'transparent';
+                    ctx.lineWidth = 2;
+                    ctx.strokeStyle = atom.border;
+                    ctx.stroke();
+                    
+                    ctx.fillStyle = atom.textColor;
+                    ctx.font = `bold ${atom.radius * 1.1}px 'Times New Roman', serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(atom.type, atom.x, atom.y + atom.radius * 0.1);
+                    
+                    if (showAtomNames && atom.name) {
+                        ctx.fillStyle = '#6c757d'; 
+                        ctx.font = `bold 10px 'Hiragino Sans', sans-serif`;
+                        ctx.fillText(atom.name, atom.x, atom.y - atom.radius - 8); // キャンバス上の名前も上に変更
+                    }
+                }
+            }
+
+            if (selection.active || selection.show) {
+                const minX = Math.min(selection.startX, selection.endX);
+                const minY = Math.min(selection.startY, selection.endY);
+                const maxX = Math.max(selection.startX, selection.endX);
+                const maxY = Math.max(selection.startY, selection.endY);
+                const width = maxX - minX;
+                const height = maxY - minY;
+
+                ctx.fillStyle = 'rgba(33, 150, 243, 0.1)';
+                ctx.fillRect(minX, minY, width, height);
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = 'rgba(33, 150, 243, 0.6)';
+                ctx.setLineDash([5, 5]);
+                ctx.strokeRect(minX, minY, width, height);
+                ctx.setLineDash([]);
+                
+                if (selection.show && selection.selectedAtoms.length > 0) {
+                    const r = 14;
+                    let cx = maxX;
+                    let cy = minY;
+                    
+                    if (cy - r < 0) cy = maxY; 
+                    if (cx + r > canvas.width) cx = minX;
+
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+                    ctx.lineWidth = 2;
+                    ctx.strokeStyle = '#2196f3';
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#2196f3';
+                    ctx.font = 'bold 18px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('+', cx, cy + 1);
+                    
+                    selection.copyBtn = { x: cx, y: cy, r: r };
+                } else {
+                    selection.copyBtn = null;
+                }
+            }
+            
+            requestAnimationFrame(animate);
+        }
+
+        // --- モーダル制御 ---
+        function showMoleculeList() {
+            const container = document.getElementById('molecule-list-container');
+            container.innerHTML = '';
+            
+            for (const formula in formulaNameMap) {
+                const name = formulaNameMap[formula];
+                const formattedFormula = formula.replace(/(\d+)/g, '<sub class="subscript" style="font-size:0.7em; vertical-align: baseline; position: relative; bottom: -0.25em; color: #cc0000; font-weight: bold;">$1</sub>');
+                
+                const item = document.createElement('div');
+                item.className = 'molecule-list-item';
+                item.innerHTML = `
+                    <div style="font-size:1.4em; font-family: 'Times New Roman', serif; color:#212529; font-weight:bold;">${formattedFormula}</div>
+                    <div style="font-size:0.8em; color:#6c757d; margin-top:5px; font-weight:bold;">${name}</div>
+                `;
+                container.appendChild(item);
+            }
+            
+            document.getElementById('molecule-list-modal').style.display = 'flex';
+        }
+
+        function closeMoleculeList() {
+            document.getElementById('molecule-list-modal').style.display = 'none';
+        }
+
+        document.getElementById('molecule-list-modal').addEventListener('mousedown', function(e) {
+            if (e.target === this) {
+                closeMoleculeList();
+            }
+        });
+        document.getElementById('molecule-list-modal').addEventListener('touchstart', function(e) {
+            if (e.target === this) {
+                closeMoleculeList();
+            }
+        });
+
+        // Delete または Backspace キーで選択中の原子を削除
+        window.addEventListener('keydown', function(e) {
+            if (e.key === 'Backspace' || e.key === 'Delete') {
+                if (selection.show && selection.selectedAtoms.length > 0) {
+                    selection.selectedAtoms.forEach(sa => {
+                        const idx = atoms.indexOf(sa);
+                        if (idx > -1) atoms.splice(idx, 1);
+                    });
+                    selection.show = false;
+                    selection.selectedAtoms = [];
+                    selection.isDraggingBox = false;
+                    
+                    autoFormatMolecules(); 
+                    updateReactionModeDisplay();
+                }
+            }
+        });
+
+        animate();
+    </script>
+</body>
+</html>
