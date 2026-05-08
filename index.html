@@ -2,8 +2,8 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>分子式と化学反応式の数字の意味を理解しよう！</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>分子式シミュレーター - 数字の意味を理解しよう</title>
     <style>
         /* 基本リセットとフォント設定 */
         body, html {
@@ -11,6 +11,10 @@
             padding: 0;
             width: 100%;
             height: 100%;
+            /* iPad等で下部が見切れる問題の対策として画面を固定 */
+            position: fixed; 
+            top: 0; 
+            left: 0; 
             font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
             background-color: #f4f7f6;
             color: #333;
@@ -22,12 +26,13 @@
             display: flex;
             flex-direction: column;
             width: 100%;
-            height: 100vh;
+            height: 100%; /* 100vhから100%に変更して見切れを防止 */
         }
 
-        /* キャンバスエリア (上2/3) */
+        /* キャンバスエリア (残り空間を全て埋める) */
         .canvas-wrapper {
-            flex: 2; 
+            flex: 1; /* 残りの空間を柔軟に埋める */
+            min-height: 0; /* 画面が狭い時に要素が押し出されるのを防ぐ */
             position: relative;
             background-color: #eef2f5;
             box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
@@ -389,7 +394,7 @@
         }
 
     </style>
- <meta property="og:image" content="https://kaneshigenobutsuri.github.io/chemical-equation-and-Molecular-model/ogp-image.png">
+<meta property="og:image" content="https://kaneshigenobutsuri.github.io/chemical-equation-and-Molecular-model/ogp-image.png">
 <meta property="og:description" content="ブロック感覚で原子をくっつけて、化学式や化学反応式を作ろう！「2H」と「H₂」の違いや、係数の意味が画面上で「見て」分かる、無料のブラウザ学習アプリです。難易度別のクイズモードも搭載！">
 </head>
 <body>
